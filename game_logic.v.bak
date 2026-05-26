@@ -1,0 +1,122 @@
+module game_logic(
+    input clk_1s,
+    input clk_50ms,
+    input sys_rst_n,
+    input up,down,left,right,middle,
+    output reg [10:0] mole_left,
+    output reg [10:0] mole_top,
+    output reg mole_hit,
+    output reg [5:0] score,
+    output reg [5:0] time_left,
+    output reg game_start,
+    output reg game_over
+
+);
+//地鼠尺寸
+localparam MOLE_WIDTH = 80;
+localparam MOLE_HEIGHT = 80;
+
+// 地鼠位置寄存器
+reg [2:0] mole_pos = 0;
+reg [4:0] pos_index = 0;
+
+// 地鼠位置序列（适配800x480分辨率的5个位置）
+wire [2:0] position[0:19];
+assign position[0] = 0;  // 上
+assign position[1] = 4;  // 下
+assign position[2] = 2;  // 中
+assign position[3] = 1;  // 左
+assign position[4] = 3;  // 右
+assign position[5] = 0;
+assign position[6] = 4;
+assign position[7] = 1;
+assign position[8] = 2;
+assign position[9] = 4;
+assign position[10] = 0;
+assign position[11] = 2;
+assign position[12] = 1;
+assign position[13] = 3;
+assign position[14] = 1;
+assign position[15] = 0;
+assign position[16] = 3;
+assign position[17] = 2;
+assign position[18] = 1;
+assign position[19] = 4;
+
+always @(posedge clk_1s or negedge sys_rst_n) begin
+  if(!sys_rst_n) begin
+    pos_index <= 0;
+    score <= 0;
+    time_left <= 30;
+    game_start <= 0;
+    game_over <= 0;
+  end
+  else begin
+    pos_index <= (pos_index >= 19) ? 0 : (pos_index + 1);// 判断地鼠位置序列与19的关系，若大于，三目运算为真，返回0
+    mole_pos <= position[pos_index];
+    //计分
+    if(mole_hit) begin
+      score <= score + 1;
+    end
+    //倒计时和游戏状态
+    if(game_start && !game_over) begin
+      time_left <= (time_left>0)?(time_left-1):0;
+      game_over <= (time_left==0);
+    end
+    //
+    if(!game_start && (up || down || left || right || middle)) begin
+      game_start <= 1;
+    end
+  end
+end
+//
+always @(posedge clk_50ms or negedge sys_rst_n)begin
+  if(!sys_rst_n) begin
+    mole_left <= 360;
+    mole_top <= 80;
+  end
+  else begin
+    case (mole_pos)
+    3'b000 :begin
+      mole_left <= 360;
+      mole_top <= 80;
+    end
+    3'b001 :begin
+     mole_left <= 160; 
+     mole_top <= 200;
+    end
+    3'b010:begin
+      mole_left <= 360;
+      mole_top <= 200;
+    end
+    3'b011:begin
+    mole_left <= 560;  // 右侧位置
+    mole_top <= 200;
+    end
+    3'b100: begin // 下
+    mole_left <= 360;  // 水平居中
+    mole_top <= 320;  // 下方位置
+    end
+    default: begin
+    mole_left <= 360;
+    mole_top <= 200;
+    end
+    endcase
+  end
+end
+always@(posedge clk_50ms or negedge sys_rst_n) begin
+  if(!sys_rst_n) begin
+    mole_hit <= 0;
+  end
+  else begin
+    case (mole_pos)
+    0: mole_hit <= up;//当地鼠位置为上（0）时，如果up按下，则mole_hit为真，如果没有按下，说明没有打到
+    1: mole_hit <= left;
+    2: mole_hit <= middle;
+    3: mole_hit <= right;
+    4: mole_hit <= down;
+    default: mole_hit <= 0;   
+    endcase
+  end
+end
+endmodule
